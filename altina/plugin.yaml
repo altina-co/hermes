@@ -1,0 +1,9 @@
+manifest_version: 2
+name: altina
+version: 0.2.0
+description: Takes one task at a time that you give by voice in the Altina app, runs it in this Hermes and sends the answer back.
+kind: standalone
+requires_hermes: ">=1.1.0"
+optional_env:
+  - name: API_SERVER_KEY
+    description: The key of this Hermes's own API server. The plugin uses it only on this machine, to start a task.
