@@ -213,7 +213,8 @@ class Pairing:
 def where_name(profile, display_name, public_address, host):
     """What the person would call this Hermes, for "Is this your Hermes?" in the app. The first that's there:
     the name they gave it, its name on Hermes Cloud, a profile that isn't the default one, the computer's name."""
-    cloud = re.match(r"https://([a-z0-9-]+)\.agents\.nousresearch\.com(?:[:/]|$)", public_address or "")
+    # "--dash" and "--app" at the end belong to the web address, not to the name.
+    cloud = re.match(r"https://([a-z0-9-]+?)(?:--(?:dash|app))?\.agents\.nousresearch\.com(?:[:/]|$)", public_address or "")
     named = profile if profile and profile != "default" else ""
     for name in (display_name, cloud and cloud[1], named, (host or "").split(".")[0].replace("-", " ")):
         if shown := plain_name(name or ""):

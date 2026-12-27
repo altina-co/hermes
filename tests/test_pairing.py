@@ -1,3 +1,4 @@
+import re
 import threading
 import time
 import types
@@ -7,7 +8,7 @@ import pytest
 import altina
 from altina import pairing as pairing_module
 from altina.pairing import where_name
-from altina.show import account_line, plain_name
+from altina.show import WIDTH, account_line, plain_name, short_lines
 from altina.store import Store
 from conftest import CHAT, CODE, World, wait_for
 from standins import ACCOUNT
@@ -27,7 +28,7 @@ def asked_for_tasks(world):
 def test_the_whole_way(world):
     said = world.say(CODE)
     assert "“Kim B.” (kiim@example.com)" in said and "/altina yes" in said and "yourself" in said
-    assert world.altina.seen[0][2] == {"code": CODE, "where": "Kim's Hermes", "plugin": "0.2.0"}
+    assert world.altina.seen[0][2] == {"code": CODE, "where": "Kim's Hermes", "plugin": "0.2.1"}
     said = world.say("yes")
     number = world.altina.number_shown()
     assert f"Enter {number} in the Altina app." in said
@@ -496,7 +497,7 @@ def test_a_person_in_a_private_chat(loaded, where):
     session(cron=object()), session(source="oneshot"), session(source="tool")])
 @pytest.mark.parametrize("command, text", [("altina", CODE), ("altina", ""), ("altina", "disconnect"), ("altina-disconnect", "")])
 def test_nowhere_else(world, loaded, where, command, text):
-    assert loaded(where, text, command) == altina.NOT_HERE
+    assert loaded(where, text, command) == short_lines(altina.NOT_HERE)
     assert not world.altina.seen
 
 
@@ -508,6 +509,7 @@ def test_the_old_name_of_disconnect_still_works(world, loaded):
 @pytest.mark.parametrize("found, shown", [
     (("default", "Atlas", None, "mac.local"), "Atlas"),
     (("default", None, "https://example-0000.agents.nousresearch.com", "a1b2c3"), "example-0000"),
+    (("default", None, "https://kim-calm-otter-0000--dash.agents.nousresearch.com", ""), "kim-calm-otter-0000"),
     (("work", None, None, "mac.local"), "work"),
     (("default", None, None, "Kims-MacBook-Pro.local"), "Kims MacBook Pro"),
     (("default", None, "https://evil.example/.agents.nousresearch.com", ""), "Hermes"),
@@ -550,3 +552,31 @@ def test_the_key_reaches_the_worker_of_another_process(world):
     worker.step()
     assert world.altina.tasks[task_id]["report"] == DONE
     assert Store(world.folder).key() == world.store.key()
+
+
+# Hermes's iPhone app cuts off what's wider than the screen
+
+
+def test_everything_fits_a_phone(world):
+    said = [world.say(text) for text in ("", CODE, "yes", "", "no", "WRNG-CODE-2222", "what", "yes", "disconnect")]
+    for text in map(short_lines, [*said, altina.NOT_HERE]):
+        assert all(len(line) <= WIDTH for line in text.split("\n")), text
+
+
+def test_the_same_words_and_the_address_on_a_line_of_its_own(world):
+    said = world.say(CODE)
+    short = short_lines(said)
+    assert "\nkiim@example.com\n" in short and "\nTo go on, send: /altina yes\n" in short
+    plain = lambda text: re.sub(r"[()\s.,]+", " ", text)
+    assert plain(short) == plain(said)
+    long = "a.very.long.name.of.somebody@mail.some-company.example.org"
+    assert f"\n{long}\n" in short_lines(f"Connected to an Altina account, {long}.\n\nMore")
+
+
+@pytest.mark.parametrize("profile, name", [
+    ("display_name: Kim's Hermes\n", "Kim's Hermes"),
+    ("display_name: old\nui_meta:\n  hermes-bots:\n    color: red\n    title: Calm Otter\n", "Calm Otter"),
+    ("ui_meta:\n  hermes-bots:\n    title: ''\n  other:\n    title: Not this\ndisplay_name: \"Kim\"\n", "Kim"),
+    ("ui_meta:\n  other:\n    title: Not this\n", None), ("title: Not this\ndisplay_name: null\n", None), ("", None)])
+def test_the_name_hermes_itself_shows(profile, name):
+    assert altina._named(profile) == name

@@ -4,6 +4,7 @@ import json
 import threading
 
 import altina
+from altina.show import short_lines
 import pytest
 from altina.hermes import approvals, for_altina
 from conftest import CODE, wait_for
@@ -34,7 +35,7 @@ def test_what_isnt_all_there_can_only_be_refused(prompt):
 
 
 def test_not_from_a_topic_anyone_may_write_to(loaded):  # noqa: F811
-    assert loaded(session("ntfy", "dm", source="")) == altina.NOT_HERE
+    assert loaded(session("ntfy", "dm", source="")) == short_lines(altina.NOT_HERE)
 
 
 @pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")

@@ -49,6 +49,10 @@ An earlier connection stays until the app has confirmed the new one. `/altina` b
 
 If Hermes restarts between steps 2 and 4, start again with a new code.
 
+## Update
+
+In Hermes, go to **Hermes Market**, then **Plugins**, and choose **Update** in Altina's menu (···). With a terminal: `hermes plugins update altina`. The connection stays.
+
 ## Disconnect or uninstall
 
 - **Disconnect:** type `/altina disconnect`, or do it in the Altina app. A task that Hermes is already working on goes on in Hermes until you stop it there.
@@ -58,7 +62,7 @@ If Hermes restarts between steps 2 and 4, start again with a new code.
 
 **Sent to `https://mcp.altina.co`, and nowhere else:**
 
-- the code, once, and a name for this Hermes, so you can recognize it in the app: the name you gave it, its name on Hermes Cloud, or the computer's name;
+- the code, once, and a name for this Hermes, so you can recognize it in the app: the title or name you gave it in Hermes, its name on Hermes Cloud, or the computer's name;
 - how a task is going, and its answer, cut at 4,000 characters;
 - the command and description of a step that needs your approval;
 - the plugin's version.

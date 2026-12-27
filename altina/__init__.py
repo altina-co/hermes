@@ -10,6 +10,7 @@ from hermes_sdk import Plugin
 
 from .hermes import Hermes
 from .pairing import Pairing, where_name
+from .show import short_lines
 from .store import Store
 from .worker import Worker
 
@@ -54,6 +55,10 @@ def altina_disconnect(ctx, raw_args):
 
 
 def _answer(ctx, text):
+    return short_lines(_said(ctx, text))
+
+
+def _said(ctx, text):
     pairing = _pairings.get(str(ctx.services.data_dir))
     if pairing is None:
         return "Altina's plugin is still starting. Try again in a moment."
@@ -78,10 +83,19 @@ def _typed_in_private(session):
     return session.cron is None and session.source not in ("tool", "oneshot", "cron")
 
 
+def _named(profile):
+    """What Hermes itself calls this agent: its title (under ui_meta, hermes-bots), then its display name, as Hermes's app does."""
+    bots = re.search(r"^([ \t]+)hermes-bots:[ \t]*\n((?:\1[ \t]+.*\n?|[ \t]*\n)+)", profile, re.M)
+    title = bots and re.search(r"^[ \t]+title:[ \t]*(.+)$", bots[2], re.M)
+    display = re.search(r"^display_name:[ \t]*(.+)$", profile, re.M)
+    names = (found[1].strip("\"' ") for found in (title, display) if found)
+    return next((name for name in names if name and name not in ("null", "~")), None)
+
+
 def _where(services):
     try:
-        found = re.search(r"^display_name:[ \t]*(.+)$", (services.profile_home / "profile.yaml").read_text(), re.M)
+        profile = (services.profile_home / "profile.yaml").read_text()
     except (OSError, ValueError):
-        found = None
-    return where_name(services.profile, found and found[1].strip("\"' "),
+        profile = ""
+    return where_name(services.profile, _named(profile),
                       os.environ.get("HERMES_DASHBOARD_PUBLIC_URL"), socket.gethostname())

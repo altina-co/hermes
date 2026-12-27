@@ -16,7 +16,7 @@ import time
 from .hermes import RUN_ID, approvals, for_altina, request_id
 from .wire import ALTINA, NoAnswer, altina_address, request
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 ANSWER_LIMIT = 4000
 POLL_SECONDS = 25
 TASK_ID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")

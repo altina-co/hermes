@@ -4,6 +4,7 @@ A chat may turn text into links, mentions, commands or attachments, so a name ke
 """
 
 import re
+import textwrap
 import unicodedata
 
 NAME_LENGTH = 40
@@ -40,3 +41,18 @@ def account_line(account):
     if name or email:
         return "an Altina account, " + (f"“{name}”" if name else email), False
     return "an Altina account", False
+
+
+# Hermes's iPhone app doesn't wrap what a command answers: what's wider than the screen is cut off.
+WIDTH = 36
+_ADDRESS = re.compile(rf"(?:,? \(|,? )?({EMAIL.pattern})\)?[.,:]?[ ]*")
+
+
+def short_lines(text):
+    """The same words in lines that fit a phone. An email address stands on a line of its own, whole, however long it is."""
+    apart = _ADDRESS.sub(r"\n\1\n", text)
+    lines = []
+    for line in apart.split("\n"):
+        lines += textwrap.wrap(line, WIDTH, break_long_words=False, break_on_hyphens=False) or [""]
+    # At most one empty line in a row.
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
