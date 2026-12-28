@@ -1,6 +1,7 @@
 import re
 import threading
 import time
+import sys
 import types
 
 import pytest
@@ -28,7 +29,7 @@ def asked_for_tasks(world):
 def test_the_whole_way(world):
     said = world.say(CODE)
     assert "“Kim B.” (kiim@example.com)" in said and "/altina yes" in said and "yourself" in said
-    assert world.altina.seen[0][2] == {"code": CODE, "where": "Kim's Hermes", "plugin": "0.2.1"}
+    assert world.altina.seen[0][2] == {"code": CODE, "where": "Kim's Hermes", "plugin": "0.2.2"}
     said = world.say("yes")
     number = world.altina.number_shown()
     assert f"Enter {number} in the Altina app." in said
@@ -468,9 +469,14 @@ def test_no_code_key_number_or_name_in_a_log(world, caplog):
 # Who may type it, and where it's shown to be
 
 
-def session(platform="local", chat_type=None, source="gui", cron=None):
+def viewer(kind, idle_seconds=None):
+    return types.SimpleNamespace(kind=kind, idle_seconds=idle_seconds)
+
+
+def session(platform="local", chat_type=None, source="gui", cron=None, viewers=()):
     origin = None if chat_type is None else types.SimpleNamespace(chat_type=chat_type)
-    return types.SimpleNamespace(platform=platform, origin=origin, chat_type=chat_type or "", source=source, cron=cron)
+    return types.SimpleNamespace(platform=platform, origin=origin, chat_type=chat_type or "", source=source, cron=cron,
+                                 viewers=viewers)
 
 
 @pytest.fixture
@@ -497,7 +503,7 @@ def test_a_person_in_a_private_chat(loaded, where):
     session(cron=object()), session(source="oneshot"), session(source="tool")])
 @pytest.mark.parametrize("command, text", [("altina", CODE), ("altina", ""), ("altina", "disconnect"), ("altina-disconnect", "")])
 def test_nowhere_else(world, loaded, where, command, text):
-    assert loaded(where, text, command) == short_lines(altina.NOT_HERE)
+    assert loaded(where, text, command) in (altina.NOT_HERE, short_lines(altina.NOT_HERE))
     assert not world.altina.seen
 
 
@@ -554,7 +560,34 @@ def test_the_key_reaches_the_worker_of_another_process(world):
     assert Store(world.folder).key() == world.store.key()
 
 
-# Hermes's iPhone app cuts off what's wider than the screen
+# Hermes's iPhone app cuts off what's wider than the screen. Every other app wraps by itself
+
+
+@pytest.mark.parametrize("where, whole", [
+    (session(viewers=[viewer("webapp")]), True), (session(viewers=[viewer("desktop", 3.0)]), True),
+    (session("telegram", "dm", source=""), True), (session("cli", source="cli"), True),
+    (session(viewers=[viewer("mobile")]), False), (session(viewers=[viewer(None)]), False), (session(), False),
+    (session(viewers=[viewer("mobile", 900.0), viewer("webapp", 1.0)]), True),
+    (session(viewers=[viewer("mobile", 1.0), viewer("desktop", 900.0), viewer("webapp")]), False),
+    (session(viewers=[viewer("mobile"), viewer("webapp")]), False)])
+def test_who_breaks_the_lines(loaded, where, whole):
+    said = loaded(where)
+    assert ("in your own Altina app, just now." in said) == whole
+    assert whole or all(len(line) <= WIDTH for line in said.split("\n"))
+
+
+def test_an_older_hermes_gets_short_lines(loaded):
+    where = session()
+    del where.viewers
+    assert all(len(line) <= WIDTH for line in loaded(where).split("\n"))
+
+
+def test_its_own_breaks_are_only_between_sentences(world):
+    said = [world.say(text) for text in ("", CODE, "yes", "", "no", "WRNG-CODE-2222", "what", "yes", "disconnect")]
+    for text in [*said, altina.NOT_HERE]:
+        assert all(line == "" or line.endswith((".", "?", "!", ":")) or line.startswith("/altina") or "/altina" in line.split()[-2:]
+                   or line.endswith(("/altina yes", "/altina no"))
+                   for line in text.split("\n")), text
 
 
 def test_everything_fits_a_phone(world):
@@ -580,3 +613,19 @@ def test_the_same_words_and_the_address_on_a_line_of_its_own(world):
     ("ui_meta:\n  other:\n    title: Not this\n", None), ("title: Not this\ndisplay_name: null\n", None), ("", None)])
 def test_the_name_hermes_itself_shows(profile, name):
     assert altina._named(profile) == name
+
+
+@pytest.mark.parametrize("profile, own, machine, shown", [
+    ("default", "", "Calm Otter", "Calm Otter"), ("default", "display_name: Kim\n", "Calm Otter", "Kim"),
+    ("work", "", "Calm Otter", "kim-calm-otter-0000"), ("default", "", "", "kim-calm-otter-0000"),
+    ("default", "", None, "kim-calm-otter-0000")])
+def test_the_name_hermes_cloud_shows(monkeypatch, tmp_path, profile, own, machine, shown):
+    """None: a Hermes without that function, which is also how these tests run."""
+    if machine is not None:
+        module = types.ModuleType("hermes_cli.gateway_connections")
+        module.local_machine_display_name = lambda: machine
+        monkeypatch.setitem(sys.modules, "hermes_cli", types.ModuleType("hermes_cli"))
+        monkeypatch.setitem(sys.modules, "hermes_cli.gateway_connections", module)
+    monkeypatch.setenv("HERMES_DASHBOARD_PUBLIC_URL", "https://kim-calm-otter-0000.agents.nousresearch.com")
+    (tmp_path / "profile.yaml").write_text(own)
+    assert altina._where(types.SimpleNamespace(profile=profile, profile_home=tmp_path)) == shown

@@ -43,7 +43,8 @@ def account_line(account):
     return "an Altina account", False
 
 
-# Hermes's iPhone app doesn't wrap what a command answers: what's wider than the screen is cut off.
+# Hermes's iPhone app doesn't wrap what a command answers: what's wider than the screen is cut off. Only there: every
+# other app wraps by itself, and a line that's broken twice reads badly on a phone's browser.
 WIDTH = 36
 _ADDRESS = re.compile(rf"(?:,? \(|,? )?({EMAIL.pattern})\)?[.,:]?[ ]*")
 

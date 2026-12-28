@@ -51,7 +51,7 @@ If Hermes restarts between steps 2 and 4, start again with a new code.
 
 ## Update
 
-In Hermes, go to **Hermes Market**, then **Plugins**, and choose **Update** in Altina's menu (···). With a terminal: `hermes plugins update altina`. The connection stays.
+In Hermes, go to **Hermes Market**, then **Plugins**. In the menu (···) at the top right, choose **Check for updates**. Altina then has an **Update** button: choose it. With a terminal: `hermes plugins update altina`. The connection stays.
 
 ## Disconnect or uninstall
 

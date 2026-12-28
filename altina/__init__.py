@@ -55,7 +55,23 @@ def altina_disconnect(ctx, raw_args):
 
 
 def _answer(ctx, text):
-    return short_lines(_said(ctx, text))
+    said = _said(ctx, text)
+    return said if _wraps(ctx) else short_lines(said)
+
+
+WRAPS = {"webapp", "desktop", "tui"}  # what Hermes's own apps call themselves; its phone app is "mobile"
+
+
+def _wraps(ctx):
+    """Whether the app this was typed in breaks long lines by itself. Of several that show this chat, the one used last."""
+    if ctx.platform != "local":
+        return True  # a messenger or a terminal
+    viewers = getattr(ctx.session, "viewers", ())
+    if not viewers:
+        return False  # not known, or an older Hermes: short lines can be read everywhere
+    idle = [viewer.idle_seconds for viewer in viewers if viewer.idle_seconds is not None]
+    last = [viewer for viewer in viewers if not idle or viewer.idle_seconds == min(idle)]
+    return all(viewer.kind in WRAPS for viewer in last)
 
 
 def _said(ctx, text):
@@ -92,10 +108,21 @@ def _named(profile):
     return next((name for name in names if name and name not in ("null", "~")), None)
 
 
+def _machine():
+    """The name Hermes shows for its default agent when nobody named it: on Hermes Cloud, the machine's own name.
+    Hermes's own function, and not part of its plugin SDK, so a Hermes without it is no error."""
+    try:
+        from hermes_cli.gateway_connections import local_machine_display_name
+        return local_machine_display_name()
+    except Exception:
+        return None
+
+
 def _where(services):
     try:
         profile = (services.profile_home / "profile.yaml").read_text()
     except (OSError, ValueError):
         profile = ""
-    return where_name(services.profile, _named(profile),
+    named = _named(profile) or (_machine() if services.profile in (None, "", "default") else None)
+    return where_name(services.profile, named,
                       os.environ.get("HERMES_DASHBOARD_PUBLIC_URL"), socket.gethostname())
