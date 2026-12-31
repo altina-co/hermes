@@ -83,6 +83,8 @@ class Altina(StandIn):
         self.keys = set()  # the confirmed one; a new one takes its place
         self.tasks = {}  # id -> {"text", "state", "report", "decisions"}
         self.reports = []
+        self.knows_questions = True
+        self.given = None  # the person's answer to a question
 
     def add(self, text, task_id=None):
         task_id = task_id or str(uuid.uuid4())
@@ -142,11 +144,15 @@ class Altina(StandIn):
             task = self.tasks.get(path.removeprefix("/agents/hermes/tasks/"))
             if not task or task["state"] == "gone":
                 return 404, {"error": "not_found"}
+            if body["state"] == "waiting_for_answer" and not self.knows_questions:
+                return 400, {"error": "bad_request"}
             self.reports.append(body)
             if task["state"] == "taken":
                 task["report"] = body
                 if body["state"] in ("done", "failed", "unknown"):
                     task["state"] = body["state"]
+            if body["state"] == "waiting_for_answer" and self.given is not None:
+                return 200, {"decisions": [], "answer": self.given}
             return 200, {"decisions": task["decisions"]}
 
 
@@ -164,6 +170,8 @@ class Hermes(StandIn):
         self.output = "It's done."
         self.end = "completed"
         self.approval = None  # the approval every run asks for before it finishes
+        self.question = None  # what every run asks its person before it finishes
+        self.answers = []
         self.steps = 2  # polls until a run is over
 
     def restart(self):
@@ -183,6 +191,8 @@ class Hermes(StandIn):
             run = self.runs.get(path.split("/")[3])
             if not run:
                 return 404, {"error": {"code": "run_not_found"}}
+            if path.endswith("/clarify"):
+                return self._answered(run, body)
             return self._approve(run, body) if path.endswith("/approval") else (200, self._poll(run))
 
     def _start(self, key, body):
@@ -213,10 +223,26 @@ class Hermes(StandIn):
                     "command": "rm notes.txt", "description": "Delete a file",
                     "choices": ["once", "deny", "session", "always"],
                     "remaining_s": 290.5, "deadline_at": time.time() + 300, **self.approval}]
-            elif run["polls"] >= self.steps:
+            elif self.question is not None and not run["asked"]:
+                run["asked"] = True  # the run goes on being "running"
+                run["pending_controls"] = [{
+                    "kind": "clarify", "prompt_id": "clarify-1", "execution_generation": 3, "question": "Which city?",
+                    "choices": [], "multi_select": False, "timeout_s": 90,
+                    "remaining_s": 88.5, "deadline_at": time.time() + 90, **self.question}]
+            elif run["polls"] >= self.steps and not run["pending_controls"]:
                 run["status"] = self.end
                 run["output"] = self.output if self.end == "completed" else ""
         return {k: v for k, v in run.items() if k not in ("polls", "asked")}
+
+    def _answered(self, run, body):
+        if set(body) != {"request_id", "execution_generation", "answer"}:
+            return 400, {"error": {"code": "invalid_params"}}
+        if not any(p["kind"] == "clarify" and p["prompt_id"] == body["request_id"] and p["execution_generation"]
+                   == body["execution_generation"] for p in run["pending_controls"]):
+            return 409, {"error": {"code": "approval_not_pending"}}
+        self.answers.append(body["answer"])
+        run["pending_controls"] = []
+        return 200, {"status": "resolved"}
 
     def _approve(self, run, body):
         if set(body) != {"request_id", "execution_generation", "choice"}:

@@ -1,6 +1,6 @@
 manifest_version: 2
 name: altina
-version: 0.2.2
+version: 0.3.0
 description: Takes one task at a time that you give by voice in the Altina app, runs it in this Hermes and sends the answer back.
 kind: standalone
 requires_hermes: ">=1.1.0"

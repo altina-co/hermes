@@ -382,6 +382,43 @@ def test_an_approval_the_runs_api_cannot_allow_is_not_shown(world):
     assert all(r["state"] != "waiting_for_approval" for r in world.altina.reports)
 
 
+# Questions in the middle of a run
+
+
+def test_a_question_reaches_altina_and_the_answer_goes_into_the_same_run(world):
+    world.hermes.question = {"choices": ["Lisbon", "Porto"]}
+    world.altina.given = {"request_id": "3:clarify-1", "answer": "Lisbon"}
+    task = world.once("Write a poem about a city, and ask me which")
+    assert world.hermes.answers == ["Lisbon"] and len(world.hermes.starts) == 1
+    assert {"state": "waiting_for_answer", "question": {
+        "request_id": "3:clarify-1", "question": "Which city?", "choices": ["Lisbon", "Porto"], "expires_in": 88}} in world.altina.reports
+    assert task["report"] == DONE
+
+
+@pytest.mark.parametrize("given", [None, {"request_id": "2:clarify-1", "answer": "Lisbon"}, {"request_id": "3:clarify-1", "answer": 7}, "Lisbon"])
+def test_a_question_nobody_answers(world, given):
+    world.hermes.question = {"deadline_at": time.time() + 0.2}
+    world.altina.given = given
+    assert world.once("Write a poem about a city")["report"] == DONE
+    assert world.hermes.answers == [] and not world.hermes.paths("/clarify")
+
+
+def test_an_altina_that_does_not_know_questions(world):
+    world.hermes.question = {"deadline_at": time.time() + 0.2}
+    world.altina.knows_questions = False
+    assert world.once("Write a poem about a city")["report"] == DONE
+    asked = [body for _, path, body in ((s[0], s[1], s[2]) for s in world.altina.seen) if isinstance(body, dict) and body.get("state") == "waiting_for_answer"]
+    assert len(asked) == 1  # and not every two seconds
+
+
+def test_an_answer_hermes_no_longer_takes(world):
+    world.hermes.question = {"deadline_at": time.time() + 0.2}
+    world.altina.given = {"request_id": "3:clarify-1", "answer": "Lisbon"}
+    world.hermes.faults = [("/clarify", (409, {}))] * 50
+    assert world.once("Write a poem about a city")["report"] == DONE
+    assert world.hermes.answers == []
+
+
 # Keys
 
 

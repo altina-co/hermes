@@ -44,8 +44,23 @@ class Hermes:
             "choice": choice,
         })
 
+    def answer_question(self, run_id, prompt, answer):
+        return self._call("POST", f"/v1/runs/{run_id}/clarify", {
+            "request_id": prompt["prompt_id"],
+            "execution_generation": prompt["execution_generation"],
+            "answer": answer,
+        })
+
     def _call(self, method, path, body=None, headers=None):
         return request(self._base, method, path, self._api_key(), body, headers)
+
+
+def question(run):
+    """What a run asks its person (Hermes's clarify tool), or None. It waits 90 seconds unless the owner set another time."""
+    controls = run.get("pending_controls")
+    return next((p for p in controls if isinstance(p, dict) and p.get("kind") == "clarify"
+                 and isinstance(p.get("prompt_id"), str) and "execution_generation" in p
+                 and isinstance(p.get("question"), str) and p["question"].strip()), None) if isinstance(controls, list) else None
 
 
 def approvals(run):
@@ -116,9 +131,22 @@ def not_all_shown(prompt):
     return bool(set(prompt) - KNOWN) or odd or any(SHORTENED.search(t) for t in texts)
 
 
+def _left(prompt, otherwise):
+    return next((prompt[k] for k in ("remaining_s", "timeout_s") if isinstance(prompt.get(k), (int, float))), otherwise)
+
+
+def question_for_altina(prompt):
+    choices = prompt.get("choices")
+    return {
+        "request_id": request_id(prompt),
+        "question": prompt["question"][:4000],
+        "choices": [c[:2000] for c in choices if isinstance(c, str)][:50] if isinstance(choices, list) else [],
+        "expires_in": max(0, int(_left(prompt, 90))),
+    }
+
+
 def for_altina(prompt):
-    left = next((prompt[k] for k in ("remaining_s", "timeout_s")
-                 if isinstance(prompt.get(k), (int, float))), 300)
+    left = _left(prompt, 300)
     return {
         "request_id": request_id(prompt),
         "command": str(prompt.get("command") or ""),

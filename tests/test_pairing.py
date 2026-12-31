@@ -29,7 +29,7 @@ def asked_for_tasks(world):
 def test_the_whole_way(world):
     said = world.say(CODE)
     assert "“Kim B.” (kiim@example.com)" in said and "/altina yes" in said and "yourself" in said
-    assert world.altina.seen[0][2] == {"code": CODE, "where": "Kim's Hermes", "plugin": "0.2.2"}
+    assert world.altina.seen[0][2] == {"code": CODE, "where": "Kim's Hermes", "plugin": "0.3.0"}
     said = world.say("yes")
     number = world.altina.number_shown()
     assert f"Enter {number} in the Altina app." in said

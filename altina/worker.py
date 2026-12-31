@@ -13,10 +13,10 @@ import re
 import threading
 import time
 
-from .hermes import RUN_ID, approvals, for_altina, request_id
+from .hermes import RUN_ID, approvals, for_altina, question, question_for_altina, request_id
 from .wire import ALTINA, NoAnswer, altina_address, request
 
-VERSION = "0.2.2"
+VERSION = "0.3.0"
 ANSWER_LIMIT = 4000
 POLL_SECONDS = 25
 TASK_ID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
@@ -232,6 +232,7 @@ class Worker:
     def _follow(self, task):
         waits = Backoff(self._pause)
         told = None
+        takes_questions = True
         while True:
             if self._too_old(task):
                 return self._settle(task, {"state": "unknown"})
@@ -252,13 +253,18 @@ class Worker:
             if report:
                 return self._settle(task, report)
             waiting = approvals(reply.data)
-            now = ({"state": "waiting_for_approval", "approvals": [for_altina(p) for p in waiting]}
-                   if waiting else {"state": "running"})
-            if waiting or now != told:  # while it waits, each report also asks for the decision
+            asks = question(reply.data) if takes_questions and not waiting else None
+            now = ({"state": "waiting_for_approval", "approvals": [for_altina(p) for p in waiting]} if waiting
+                   else {"state": "waiting_for_answer", "question": question_for_altina(asks)} if asks
+                   else {"state": "running"})
+            if waiting or asks or now != told:  # while it waits, each report also asks for the decision or the answer
                 answer = self._report(task, now)
-                if answer:
+                if answer and answer.status == 400 and asks:
+                    takes_questions = False  # an Altina that doesn't know questions yet: the task goes on as before
+                elif answer:
                     told = now
                     self._pass_on(task, waiting, answer.data.get("decisions"))
+                    self._answer(task, asks, answer.data.get("answer"))
             self._pause(2)
 
     def _outcome(self, run, task):
@@ -288,6 +294,14 @@ class Worker:
                     self._hermes.answer_approval(task["run"], prompt, decision["choice"])
                 except NoAnswer:
                     pass  # still waiting next time round? Then the decision comes again too.
+
+    def _answer(self, task, asks, given):
+        """The person's words, into the run that asked. Only for exactly the question that's open."""
+        if asks and isinstance(given, dict) and given.get("request_id") == request_id(asks) and isinstance(given.get("answer"), str):
+            try:
+                self._hermes.answer_question(task["run"], asks, given["answer"])
+            except NoAnswer:
+                pass  # still open next time round? Then the answer comes again too.
 
     # Reporting
 

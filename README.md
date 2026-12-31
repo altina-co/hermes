@@ -16,9 +16,9 @@ If the connection drops or Hermes restarts, it goes on with the same task. When 
 
 **In Hermes in your browser (the dashboard)**
 
-1. Open **Plugins**.
-2. Under **Install from GitHub / Git URL**, enter `altina-co/hermes/altina`.
-3. Leave **Enable after install** on, and choose **Install**.
+1. Open **Hermes Market**, then **Plugins**.
+2. Choose **+**, and enter `altina-co/hermes/altina` under **Repository**.
+3. Choose **Review repository**, then **Install**. The plugin turns on right away.
 
 **In Hermes Desktop**
 
@@ -47,6 +47,8 @@ Do this in a private chat with your Hermes. It doesn't work in a group.
 
 An earlier connection stays until the app has confirmed the new one. `/altina` by itself shows how it stands.
 
+If Hermes shows an error after step 2, such as "Submission destination changed", send the same line again in the same chat. That's a known fault of Hermes's own page.
+
 If Hermes restarts between steps 2 and 4, start again with a new code.
 
 ## Update
@@ -64,7 +66,7 @@ In Hermes, go to **Hermes Market**, then **Plugins**. In the menu (···) at th
 
 - the code, once, and a name for this Hermes, so you can recognize it in the app: the title or name you gave it in Hermes, its name on Hermes Cloud, or the computer's name;
 - how a task is going, and its answer, cut at 4,000 characters;
-- the command and description of a step that needs your approval;
+- the command and description of a step that needs your approval, and what Hermes asks you about a task;
 - the plugin's version.
 
 **Never sent:** your other chats, Hermes's memory, your files, or any of Hermes's keys. An answer can of course contain what you asked for, such as a line from a file. There are no statistics and no tracking.
@@ -78,7 +80,7 @@ In Hermes, go to **Hermes Market**, then **Plugins**. In the menu (···) at th
 - One Hermes at a time can be connected to an Altina account.
 - Only Hermes's default profile, with its API server on the usual port (8642).
 - If the connection drops at the moment Altina hands over a task, that task is lost. Altina says it isn't sure about it, and goes on.
-- If Hermes asks a question, rather than for an approval, Altina doesn't show it.
+- If Hermes asks you something while it works on a task, Altina tells you, and your answer goes back to it. Hermes waits 90 seconds, unless you set another time, and then goes on without one.
 
 Safety: [SECURITY.md](SECURITY.md). License: [MIT](LICENSE).
 
